@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TypeLadder</title>
+    <style>
+        :root{
+            font-size: 20px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        body{
+            background-color: black;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+            margin: 0px 50px;
+            display: flex;
+            transition: 500ms;
+        }
+        #main_container{
+            height: 100vh;
+            max-width: 1100px;
+            width: 100%;
+            display: flex;
+            gap: 50px;
+            flex-direction: column;
+        }
+        #text_container{
+            font-weight: bold;
+            margin: 100px 50px 0px 50px;
+            min-height: 140px;
+            overflow: hidden;
+            color: white;
+            white-space: pre-wrap;
+            font-size: 2.8rem;
+            text-align: center;
+            transition: 1s;
+        }
+        #stats{
+            border-radius: 20px;
+            display: flex;
+            justify-content: space-between;
+            margin: 0 100px;
+            align-items: center;
+        }
+        #stats div{
+            align-items: center;
+            font-size: 1.5rem;
+            display: flex;
+            height: 40px;
+            width: 300px
+        }
+        #wpm_text{
+            justify-content: flex-start;
+            height: 100%;
+            color: rgba(255, 255, 255, 0);
+            transition: 1s;
+        }
+        #avg_wpm_text{
+            justify-content: flex-end;
+            height: 100%;
+            color: rgba(255, 255, 255, 0);
+            transition: 1s;
+        }
+        #score{
+            justify-content: center;
+            height: 100%;
+            color: rgba(255, 255, 255, 0);
+            transition: 1s;
+        }
+        #typed{
+            color: #ffffff;
+            white-space: pre-wrap;
+        }
+        #to_type{
+            color: rgba(255, 255, 255, 0.6);
+            white-space: pre-wrap;
+        }
+        #tip_section{
+            font-size: 1.2rem;
+            margin-top: 20px;
+            text-align: center;
+            font-family: 'Courier New', Courier, monospace;
+            color: rgba(255, 224, 130, 0.7);
+        }
+        #typed::after {
+            font-family: inherit;
+            color: rgba(255, 224, 130, 0.7);
+            content: "|";
+            display: inline;
+            vertical-align: top;
+            text-align: top;
+            align-items: top;
+            margin: 0px;
+            padding: 0px;
+            font-size: 2.8rem;
+            animation: blink 0.7s step-start infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+        .cursor-hidden::after {
+            display: none !important;
+        }
+        .cursor-pause::after {
+            animation: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="main_container">
+        <div id="tip_section">
+            press [Esc] to restart.
+        </div>
+        <div id="text_container"><span id="typed"></span><span id="to_type">placeholder</span></div>
+        <div id="stats">
+            <div id="wpm_text">
+                wpm
+            </div>
+            <div id="score">
+                score: 0
+            </div>
+            <div id="avg_wpm_text">
+                avg wpm
+            </div>
+        </div>
+    </div>
+    <script>
+        let highScore = 0;
+        let tip = "TypeLadder - press [Esc] to restart"
+        let all_words = [];
+        const n_word_start = 10;
+        let score_text = document.getElementById("score");
+        let gameOver = false;
+        let hasWon = false;
+        let score = 0;
+        let body = document.getElementsByTagName("body")[0];
+        let display_text = document.getElementById("to_type");
+        let typed_text = document.getElementById("typed");
+        let highscore_text = document.getElementById("tip_section");
+        highscore_text.innerText = tip;
+        loadWordBank().then(() => {
+            generateRandomSentence(n_word_start).then(sentence => {
+                display_text.innerText = sentence;
+            });
+        });
+        let wpm_text = document.getElementById("wpm_text");
+        let avg_wpm_text = document.getElementById("avg_wpm_text");
+        let words_typed = 0;
+        let start_timer = true;
+        let startTime;
+        let time_elapsed;
+        let wpm;
+        let wpm_sum = 0;
+        document.addEventListener("keydown",function(event){
+            if(event.key==display_text.innerText[0]){
+                if (gameOver){
+                    return
+                }
+                display_text.innerText = display_text.innerText.slice(1);
+                typed_text.innerText += event.key;
+                if(start_timer){
+                    console.log("timer started");
+                    startTime = Date.now();
+                    start_timer = false;
+                }
+                if(display_text.innerText[0] == " " || display_text.innerText.length==0){
+                    words_typed+=1;
+                    console.log("word completed | total: " + words_typed)
+                }
+                if(display_text.innerText.length == 0){
+                    if(!hasWon){
+                        typed_text.classList.add("cursor-hidden");
+                        hasWon = true;
+                        score += 1;
+                        score_text.innerText = "size: " + (n_word_start + score).toString();
+                        console.log("timer stopped");
+                        time_elapsed = Date.now() - startTime;
+                        console.log("time elapsed:", time_elapsed);
+                        wpm = (calculateWPM(words_typed, time_elapsed));
+                        wpm_sum += wpm;
+                        wpm_text.innerText = wpm.toFixed(2).toString() + " wpm";
+                        wpm_text.style.color = "rgba(255, 255, 255, 0.7)";
+                        avg_wpm_text.innerText = (wpm_sum/score).toFixed(2).toString() + " avg wpm";
+                        avg_wpm_text.style.color = "rgba(255, 255, 255, 0.7)";
+                        score_text.style.color = "rgba(255, 255, 255, 0.7)";
+                        body.style.backgroundColor = "rgb(20,50,20)";
+                        if (score>highScore){
+                            highScore = score;
+                            highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                        }
+                        if(score==highScore && parseInt(avg_wpm_text.innerText.replace(" avg wpm",""))>parseInt(highscore_text.innerText.slice(highscore_text.innerText.indexOf("(")+1,highscore_text.innerText.indexOf(")")))){
+                            highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                        }
+                    }
+                }
+            }
+            else if (hasWon && (event.key ==" " || event.key =="Enter")){
+                typed_text.classList.remove("cursor-hidden");
+                wpm_text.style.color = "rgba(255, 255, 255, 0)";
+                body.style.backgroundColor = "rgb(10,25,10)";
+                score_text.style.color = "rgba(255, 255, 255, 0)";
+                hasWon = false;
+                words_typed = 0;
+                start_timer = true;
+                typed_text.innerText = "";
+                generateRandomSentence(n_word_start + score).then(sentence => {
+                    display_text.innerText = sentence;
+                });
+            }
+            else if (event.key == "Enter" || event.key == "CapsLock" || event.key == "Tab" || event.key == "Shift" || event.key == "Backspace"){
+                console.log("blocked");
+            }
+            else if (event.key == "Escape"){
+                typed_text.classList.remove("cursor-hidden");
+                typed_text.classList.remove("cursor-pause");
+                display_text.style.textDecoration = "none"
+                if (score>highScore){
+                    highScore = score;
+                    highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                }
+                if(score==highScore && parseInt(avg_wpm_text.innerText.replace(" avg wpm",""))>parseInt(highscore_text.innerText.slice(highscore_text.innerText.indexOf("(")+1,highscore_text.innerText.indexOf(")")))){
+                    highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                }
+                wpm_text.innerText = ""
+                avg_wpm_text.innerText = ""
+                wpm_text.style.color = "rgba(255, 255, 255, 0)";
+                avg_wpm_text.style.color = "rgba(255, 255, 255, 0)";
+                body.style.backgroundColor = "rgb(0,0,0)";
+                score_text.style.color = "rgba(255, 255, 255, 0)";
+                gameOver = false;
+                hasWon = false;
+                score = 0;
+                words_typed = 0;
+                wpm=0;
+                wpm_sum=0;
+                start_timer = true;
+                typed_text.innerText = "";
+                score_text.innerText = "";
+                generateRandomSentence(n_word_start).then(sentence => {
+                    display_text.innerText = sentence;
+                });
+            }
+            else{
+                if(!hasWon){
+                    if (!gameOver){
+                        typed_text.classList.add("cursor-pause");
+                        gameOver = true;
+                        wpm=0;
+                        wpm_sum=0;
+                        console.log("game over!");
+                        if (score>highScore){
+                            highScore = score;
+                            highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                        }
+                        if(score==highScore && parseInt(avg_wpm_text.innerText.replace(" avg wpm",""))>parseInt(highscore_text.innerText.slice(highscore_text.innerText.indexOf("(")+1,highscore_text.innerText.indexOf(")")))){
+                            highscore_text.innerText = tip + " - highscore: " + (n_word_start+highScore).toString() + " (" + avg_wpm_text.innerText.replace("avg wpm","wpm") + ")";
+                        }
+                        wpm_text.innerText = "Game Over"
+                        score_text.innerText = "size: " + (n_word_start + score).toString();
+                        score=0;
+                        score_text.style.color = "rgba(255, 255, 255, 0.7)";
+                        wpm_text.style.color = "rgba(255, 255, 255, 0.7)";
+                        display_text.style.textDecoration = "line-through"
+                        body.style.backgroundColor = "rgb(100,0,0)";
+                    }
+                }
+            }
+        });
+        async function loadWordBank() {
+            const res = await fetch("word_bank.txt");
+            const text = await res.text();
+            all_words = text.split(/\r?\n/);
+        }
+        async function generateRandomSentence(n) {
+            let random_sentence = "";
+            while (random_sentence.split(" ").length <= n) {
+                let randomIndex = Math.floor(Math.random() * all_words.length);
+                random_sentence += all_words[randomIndex].toLowerCase() + " ";
+            }
+            return random_sentence.trim();
+        }
+        function calculateWPM(words, duration)
+        {
+            return words/(duration/(1000*60));
+        }
+    </script>
+</body>
+</html>
